@@ -66,7 +66,8 @@ public:
         my_original_seed(seed), 
         my_delayed_env(Rcpp::Environment::namespace_env("DelayedArray")),
         my_sparse_env(Rcpp::Environment::namespace_env("SparseArray")),
-        my_dense_extractor(my_delayed_env["extract_array"]),
+        my_s4arrays_env(Rcpp::Environment::namespace_env("S4Arrays")),
+        my_dense_extractor(my_s4arrays_env["extract_array"]),
         my_sparse_extractor(my_sparse_env["extract_sparse_array"])
     {
         // We assume the constructor only occurs on the main thread, so we
@@ -100,7 +101,7 @@ public:
         }
 
         {
-            const Rcpp::Function fun = my_delayed_env["is_sparse"];
+            const Rcpp::Function fun = my_s4arrays_env["is_sparse"];
             const Rcpp::LogicalVector is_sparse = fun(seed);
             if (is_sparse.size() != 1) {
                 auto ctype = get_class_name(my_original_seed);
@@ -265,7 +266,7 @@ private:
     bool my_require_minimum_cache;
 
     Rcpp::RObject my_original_seed;
-    Rcpp::Environment my_delayed_env, my_sparse_env;
+    Rcpp::Environment my_delayed_env, my_sparse_env, my_s4arrays_env;
     Rcpp::Function my_dense_extractor, my_sparse_extractor;
 
 public:
