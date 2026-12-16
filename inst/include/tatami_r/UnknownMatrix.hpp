@@ -47,8 +47,14 @@ struct UnknownMatrixOptions {
  * @tparam Value_ Numeric type of data value for the interface.
  * @tparam Index_ Integer type for the row/column indices, for the interface.
  *
- * Pull data out of an unknown matrix-like object by calling methods from the [**DelayedArray**](https://bioconductor.org/packages/DelayedArray) package via **Rcpp**.
- * This effectively extends **tatami** to work with any abstract numeric matrix that might be consumed by an R function.
+ * Pull data out of an unknown matrix-like object by calling methods from the **DelayedArray** R/Bioconductor package via **Rcpp**.
+ * This extends **tatami** to work with any abstract integer/numeric matrix that might be consumed by an R function.
+ *
+ * Use of this class requires an R environment with the following Bioconductor packages installed:
+ *
+ * - [**DelayedArray**](https://bioconductor.org/packages/DelayedArray)
+ * - [**S4Arrays**](https://bioconductor.org/packages/S4Arrays)
+ * - [**SparseArray**](https://bioconductor.org/packages/SparseArray)
  * 
  * Instances of class should only be constructed and destroyed in a serial context, specifically on the same thread running R itself. 
  * Calls to its methods may be parallelized but some additional effort is required to serialize calls to the R API; see `executor()` for more details.
@@ -64,9 +70,9 @@ public:
      */
     UnknownMatrix(Rcpp::RObject seed, const UnknownMatrixOptions& opt) : 
         my_original_seed(seed), 
-        my_delayed_env(Rcpp::Environment::namespace_env("DelayedArray")),
+        my_s4_env(Rcpp::Environment::namespace_env("S4Arrays")),
         my_sparse_env(Rcpp::Environment::namespace_env("SparseArray")),
-        my_dense_extractor(my_delayed_env["extract_array"]),
+        my_dense_extractor(my_s4_env["extract_array"]),
         my_sparse_extractor(my_sparse_env["extract_sparse_array"])
     {
         // We assume the constructor only occurs on the main thread, so we
@@ -100,7 +106,7 @@ public:
         }
 
         {
-            const Rcpp::Function fun = my_delayed_env["is_sparse"];
+            const Rcpp::Function fun = my_s4_env["is_sparse"];
             const Rcpp::LogicalVector is_sparse = fun(seed);
             if (is_sparse.size() != 1) {
                 auto ctype = get_class_name(my_original_seed);
@@ -108,6 +114,10 @@ public:
             }
             my_sparse = (is_sparse[0] != 0);
         }
+
+        // No need to store this as a member as we're not holding onto any of its functions beyond the constructor,
+        // so we don't need to worry about it suddenly getting unloaded/reloaded during this instance's lifetime.
+        auto my_delayed_env = Rcpp::Environment::namespace_env("DelayedArray");
 
         {
             tatami::resize_container_to_Index_size(my_row_chunk_map, my_nrow);
@@ -265,7 +275,7 @@ private:
     bool my_require_minimum_cache;
 
     Rcpp::RObject my_original_seed;
-    Rcpp::Environment my_delayed_env, my_sparse_env;
+    Rcpp::Environment my_s4_env, my_sparse_env;
     Rcpp::Function my_dense_extractor, my_sparse_extractor;
 
 public:
